@@ -1,0 +1,5 @@
+# Protected paths (zero-trust entry).
+.github/           @Denszh
+scripts/           @Denszh
+orca-plugin.json   @Denszh
+src/               @Denszh

@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Repo hygiene & manifest check
+        run: python3 scripts/check_repo.py
+
+      - name: Verify JSON manifests
+        run: python3 -m json.tool orca-plugin.json > /dev/null && python3 -m json.tool tsconfig.json > /dev/null
+
+      - name: Run pure parser unit tests (Node 22 native strip-types)
+        run: |
+          node --experimental-strip-types --input-type=module - <<'JS'
+          import assert from 'node:assert/strict'
+          import {
+            estimateExpiration,
+            formatHours,
+            mergeSessions,
+            parseColabLogMetadata,
+            parseSessionLines,
+            parseUsageOutput,
+            shouldRecordSample
+          } from './src/parser.ts'
+
+          assert.deepEqual(
+            parseUsageOutput('Current balance: 320.50 compute units\nUsage rate: 2.15/hr\nActive assignments: 1\n'),
+            { balance: 320.5, usageRate: 2.15, activeAssignments: 1 }
+          )
+          assert.equal(parseUsageOutput('invalid'), null)
+
+          const server = parseSessionLines('[?] ep-1 | Hardware: L4 | Shape: Standard | Variant: GPU\n')
+          const local = parseSessionLines('[gpu1] ep-1 | Hardware: L4 | Shape: Standard | Variant: GPU | Status: IDLE\n')
+          const merged = mergeSessions(server, local)
+          assert.equal(merged[0].name, 'gpu1')
+          assert.equal(merged[0].isOrphan, false)
+
+          const meta = parseColabLogMetadata(
+            '2026-11-26 17:10:52,000 - DEBUG - body\n{"currentBalance":200,"eligibleGpus":["G4","A100","L4","T4"],"ineligibleGpus":["H100"],"eligibleTpus":["V6E1","V5E1"]}\n'
+          )
+          assert.deepEqual(meta.eligibility?.eligibleGpus, ['G4', 'A100', 'L4', 'T4'])
+          assert.deepEqual(meta.eligibility?.ineligibleGpus, ['H100'])
+          assert.ok(meta.earliestObservedAt !== null)
+
+          const est = estimateExpiration({
+            balance: 340,
+            monthlyCu: 200,
+            billingDay: 20,
+            earliestObservedAt: null,
+            nowMs: new Date(2026, 11, 24, 12, 0, 0).getTime()
+          })
+          assert.ok(est && est.batches.length === 2 && est.soonestCu === 140)
+          assert.equal(formatHours(0.5), '30m')
+          assert.equal(
+            shouldRecordSample([{ at: 1000, balance: 100, usageRate: 0, activeAssignments: 0 }], {
+              at: 2000,
+              balance: 99,
+              usageRate: 0,
+              activeAssignments: 0
+            }),
+            true
+          )
+          console.log('✓ All parser assertions passed')
+          JS

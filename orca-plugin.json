@@ -1,0 +1,123 @@
+{
+  "manifestVersion": 2,
+  "id": "colab-monitor",
+  "name": "Colab Monitor",
+  "version": "1.1.0",
+  "description": "Monitor Google Colab compute units (CU), live burn rate, active GPU/TPU sessions, account accelerator eligibility, and 90-day FIFO expiration countdown directly inside Orca.",
+  "author": {
+    "name": "Denszh",
+    "url": "https://github.com/Denszh"
+  },
+  "repository": "https://github.com/Denszh/colab-monitor",
+  "homepage": "https://github.com/Denszh/colab-monitor",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "colab-monitor",
+        "title": "Colab Monitor",
+        "icon": "gauge",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "colab.refresh",
+        "title": "Colab Monitor: 立即刷新算力用量"
+      },
+      {
+        "id": "colab.stopAll",
+        "title": "Colab Monitor: 停止全部活跃 Colab 实例"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "colab-usage",
+        "text": "Colab --",
+        "icon": "gauge",
+        "tone": "neutral",
+        "tooltip": "Google Colab 算力监控（点击立即刷新）",
+        "command": "colab.refresh"
+      }
+    ],
+    "settings": [
+      {
+        "key": "autoRefresh",
+        "title": "自动定时刷新",
+        "description": "启用后在后台按固定间隔调用 colab usage 与 sessions 刷新状态。",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "refreshIntervalSec",
+        "title": "刷新间隔",
+        "description": "后台自动查询 Colab 算力余额的时间间隔。",
+        "type": "integer",
+        "default": 300,
+        "enum": [60, 180, 300, 900, 1800, 3600],
+        "enumLabels": [
+          "1 分钟",
+          "3 分钟",
+          "5 分钟",
+          "15 分钟",
+          "30 分钟",
+          "1 小时"
+        ]
+      },
+      {
+        "key": "lowBalanceThreshold",
+        "title": "低余额预警阈值 (CU)",
+        "description": "余额低于该值时面板标红提示，并在首次跌破时发送系统通知。",
+        "type": "number",
+        "default": 50
+      },
+      {
+        "key": "planMonthlyCu",
+        "title": "每月发放算力 (CU)",
+        "description": "用于按 90 天滚动过期（FIFO）规则推算最快到期日与滚存上限。",
+        "type": "integer",
+        "default": 200,
+        "enum": [0, 100, 200, 500, 1000],
+        "enumLabels": [
+          "关闭估算",
+          "100 CU/月 (Colab Pro)",
+          "200 CU/月 (Google AI Pro)",
+          "500 CU/月 (Colab Pro+)",
+          "1000 CU/月"
+        ]
+      },
+      {
+        "key": "billingDay",
+        "title": "每月到账日 (1–28)",
+        "description": "填 0 表示根据本机 colab.log 最早记录自动估算；填订阅扣款日可更精确推算 90 天到期倒计时。",
+        "type": "integer",
+        "default": 0
+      },
+      {
+        "key": "colabBinPath",
+        "title": "colab CLI 路径",
+        "description": "留空则自动探测 ~/.local/bin/colab 及 GeminiDock 内置 venv 路径。",
+        "type": "string",
+        "default": ""
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "notifications:show"
+    }
+  ]
+}
