@@ -1,5 +1,7 @@
 // Shared panel <-> worker contract for Colab Monitor.
 
+export type HealthLevel = 'ok' | 'busy' | 'strained' | 'critical' | 'unknown'
+
 export interface ColabSession {
   name: string
   endpoint: string
@@ -24,6 +26,7 @@ export interface ColabEligibility {
 }
 
 export interface ColabSettings {
+  language: 'auto' | 'en' | 'zh-CN'
   autoRefresh: boolean
   refreshIntervalSec: number
   lowBalanceThreshold: number
@@ -51,8 +54,8 @@ export interface ColabSnapshot {
 
 declare module 'orca' {
   interface PluginRequests {
-    'colab.getState': { output: ColabSnapshot }
-    'colab.refresh': { input?: { silent?: boolean }; output: ColabSnapshot }
+    'colab.getState': { input?: { locale?: string }; output: ColabSnapshot }
+    'colab.refresh': { input?: { silent?: boolean; locale?: string }; output: ColabSnapshot }
     'colab.stopSession': { input: { target: string }; output: ColabSnapshot }
     'colab.stopAll': { output: ColabSnapshot }
     'colab.clearHistory': { output: ColabSnapshot }

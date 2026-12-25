@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static hygiene guard for colab-monitor."""
+"""Static hygiene & marketplace asset guard for colab-monitor."""
 
 from __future__ import annotations
 
@@ -18,7 +18,27 @@ FORBIDDEN_PATTERNS = [
 ]
 
 SKIP_DIRS = {".git", ".orca", "node_modules", ".DS_Store"}
-CHECK_SUFFIXES = {".ts", ".tsx", ".js", ".mjs", ".json", ".md", ".yml", ".yaml", ".py"}
+CHECK_SUFFIXES = {".ts", ".tsx", ".js", ".mjs", ".json", ".md", ".yml", ".yaml", ".py", ".html", ".css"}
+
+
+def check_media(manifest: dict, errors: list[str]) -> None:
+    limits = [
+        (manifest.get("icon"), 256 * 1024, "icon"),
+        ((manifest.get("cover") or {}).get("path"), 1024 * 1024, "cover.path"),
+    ]
+    for shot in manifest.get("screenshots") or []:
+        limits.append((shot.get("path"), 1536 * 1024, f"screenshot {shot.get('path')}"))
+
+    for rel, max_bytes, label in limits:
+        if not rel:
+            continue
+        p = ROOT / rel
+        if not p.is_file():
+            errors.append(f"missing {label}: {rel}")
+            continue
+        size = p.stat().st_size
+        if size > max_bytes:
+            errors.append(f"{label} ({rel}) is {size} bytes, exceeds {max_bytes} bytes")
 
 
 def main() -> int:
@@ -37,6 +57,8 @@ def main() -> int:
 
     if "publisher" in manifest:
         errors.append("orca-plugin.json should omit deprecated 'publisher' field")
+
+    check_media(manifest, errors)
 
     for path in sorted(ROOT.rglob("*")):
         if not path.is_file():
@@ -59,7 +81,7 @@ def main() -> int:
             print(f"✗ {err}")
         return 1
 
-    print("✓ Repo hygiene checks passed.")
+    print("✓ Repo hygiene & media checks passed.")
     return 0
 
 

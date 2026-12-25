@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 512px;
+        height: 512px;
+        background: transparent;
+        overflow: hidden;
+      }
+      .wrap {
+        width: 512px;
+        height: 512px;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(circle at 28% 20%, #1d2230 0%, #0e1017 75%);
+        border-radius: 112px;
+        border: 2px solid rgba(255, 255, 255, 0.08);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <svg width="360" height="360" viewBox="0 0 360 360" fill="none">
+        <defs>
+          <linearGradient id="arc" x1="48" y1="260" x2="312" y2="260" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#4ade80" />
+            <stop offset="52%" stop-color="#fbbf24" />
+            <stop offset="100%" stop-color="#fb7185" />
+          </linearGradient>
+          <linearGradient id="needle" x1="180" y1="196" x2="258" y2="112" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#e2e8f0" />
+            <stop offset="100%" stop-color="#22d3ee" />
+          </linearGradient>
+          <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="8" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- Track arc -->
+        <path
+          d="M 68 248 A 128 128 0 1 1 292 248"
+          stroke="rgba(255,255,255,0.09)"
+          stroke-width="26"
+          stroke-linecap="round"
+        />
+
+        <!-- Active multi-stop arc -->
+        <path
+          d="M 68 248 A 128 128 0 1 1 292 248"
+          stroke="url(#arc)"
+          stroke-width="26"
+          stroke-linecap="round"
+          filter="url(#glow)"
+        />
+
+        <!-- Compute sparkline inside gauge -->
+        <path
+          d="M 102 252 C 122 252, 130 222, 148 228 C 164 234, 174 206, 194 210 C 214 214, 224 188, 254 190"
+          stroke="#22d3ee"
+          stroke-width="7"
+          stroke-linecap="round"
+          opacity="0.92"
+        />
+        <circle cx="254" cy="190" r="7" fill="#22d3ee" />
+
+        <!-- Needle -->
+        <line
+          x1="180"
+          y1="172"
+          x2="250"
+          y2="112"
+          stroke="url(#needle)"
+          stroke-width="14"
+          stroke-linecap="round"
+        />
+        <circle cx="180" cy="172" r="20" fill="#0f1219" stroke="#f8fafc" stroke-width="8" />
+      </svg>
+    </div>
+  </body>
+</html>

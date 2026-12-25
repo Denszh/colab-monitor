@@ -1,9 +1,10 @@
 {
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
   "manifestVersion": 2,
   "id": "colab-monitor",
   "name": "Colab Monitor",
-  "version": "1.1.0",
-  "description": "Monitor Google Colab compute units (CU), live burn rate, active GPU/TPU sessions, account accelerator eligibility, and 90-day FIFO expiration countdown directly inside Orca.",
+  "version": "2.0.0",
+  "description": "Live Google Colab GPU/TPU & compute-unit monitor for Orca: track CU balance, burn rate, active runtimes, 90-day FIFO expiration countdown, and unlocked accelerators (G4 96GB, A100, L4, T4, TPU) with live charts in one sidebar panel.",
   "author": {
     "name": "Denszh",
     "url": "https://github.com/Denszh"
@@ -11,6 +12,31 @@
   "repository": "https://github.com/Denszh/colab-monitor",
   "homepage": "https://github.com/Denszh/colab-monitor",
   "license": "MIT",
+  "icon": "media/icon.png",
+  "cover": {
+    "path": "media/cover.png",
+    "alt": "Colab Monitor in dark theme showing CU balance sparkline, active A100 burn rate, 90-day FIFO expiration countdown, and unlocked GPU/TPU matrix."
+  },
+  "screenshots": [
+    {
+      "path": "media/screenshot-dark.png",
+      "alt": "Colab Monitor dark theme: overview with live CU sparkline, active A100 session, expiration timeline, and interactive GPU runway matrix.",
+      "caption": "Overview, active GPU burn tracking, and hardware runway matrix (Dark)",
+      "theme": "dark"
+    },
+    {
+      "path": "media/screenshot-light.png",
+      "alt": "Colab Monitor light theme: overview with CU balance, unlocked accelerators, and interactive GPU runway matrix.",
+      "caption": "Overview, unlocked accelerators, and hardware runway matrix (Light)",
+      "theme": "light"
+    },
+    {
+      "path": "media/screenshot-trends.png",
+      "alt": "Colab Monitor dark theme: Trends tab with multi-stop balance curve and sample ledger beside the Preferences tab.",
+      "caption": "Balance trends, sample ledger, and live preferences",
+      "theme": "dark"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -23,89 +49,105 @@
         "id": "colab-monitor",
         "title": "Colab Monitor",
         "icon": "gauge",
-        "entry": "src/panel.tsx",
-        "ui": "components"
+        "entry": "panel/index.html",
+        "ui": "html"
       }
     ],
     "commands": [
       {
+        "id": "colab.show",
+        "title": "Show Colab Monitor"
+      },
+      {
         "id": "colab.refresh",
-        "title": "Colab Monitor: 立即刷新算力用量"
+        "title": "Colab Monitor: Refresh Usage"
       },
       {
         "id": "colab.stopAll",
-        "title": "Colab Monitor: 停止全部活跃 Colab 实例"
+        "title": "Colab Monitor: Stop All Active Sessions"
       }
     ],
     "statusBarItems": [
       {
         "id": "colab-usage",
-        "text": "Colab --",
+        "text": "Colab",
         "icon": "gauge",
         "tone": "neutral",
-        "tooltip": "Google Colab 算力监控（点击立即刷新）",
-        "command": "colab.refresh"
+        "tooltip": "Colab Monitor — click to open",
+        "command": "colab.show"
       }
     ],
     "settings": [
       {
+        "key": "language",
+        "title": "Language",
+        "description": "Display language for the Colab Monitor panel, status bar tooltip, and alerts. Follow Orca uses Orca's UI language.",
+        "type": "string",
+        "enum": ["auto", "en", "zh-CN"],
+        "enumLabels": ["Follow Orca", "English", "简体中文"],
+        "default": "auto"
+      },
+      {
         "key": "autoRefresh",
-        "title": "自动定时刷新",
-        "description": "启用后在后台按固定间隔调用 colab usage 与 sessions 刷新状态。",
+        "title": "Auto-refresh in background",
+        "description": "Periodically poll colab usage and active sessions to keep the status bar and trend log up to date.",
         "type": "boolean",
         "default": true
       },
       {
         "key": "refreshIntervalSec",
-        "title": "刷新间隔",
-        "description": "后台自动查询 Colab 算力余额的时间间隔。",
+        "title": "Refresh interval",
+        "description": "How often Colab Monitor polls your compute-unit balance and active runtimes.",
         "type": "integer",
         "default": 300,
         "enum": [60, 180, 300, 900, 1800, 3600],
         "enumLabels": [
-          "1 分钟",
-          "3 分钟",
-          "5 分钟",
-          "15 分钟",
-          "30 分钟",
-          "1 小时"
+          "1 min",
+          "3 min",
+          "5 min",
+          "15 min",
+          "30 min",
+          "1 hour"
         ]
       },
       {
         "key": "lowBalanceThreshold",
-        "title": "低余额预警阈值 (CU)",
-        "description": "余额低于该值时面板标红提示，并在首次跌破时发送系统通知。",
+        "title": "Low-balance threshold (CU)",
+        "description": "Highlight balance as critical and send a desktop notification when remaining CU drops below this threshold.",
         "type": "number",
         "default": 50
       },
       {
         "key": "planMonthlyCu",
-        "title": "每月发放算力 (CU)",
-        "description": "用于按 90 天滚动过期（FIFO）规则推算最快到期日与滚存上限。",
+        "title": "Monthly plan allotment (CU)",
+        "description": "Used to estimate 90-day FIFO expiration batches and rolling capacity.",
         "type": "integer",
         "default": 200,
         "enum": [0, 100, 200, 500, 1000],
         "enumLabels": [
-          "关闭估算",
-          "100 CU/月 (Colab Pro)",
-          "200 CU/月 (Google AI Pro)",
-          "500 CU/月 (Colab Pro+)",
-          "1000 CU/月"
+          "Off",
+          "100 CU/mo (Colab Pro)",
+          "200 CU/mo (Google AI Pro)",
+          "500 CU/mo (Colab Pro+)",
+          "1000 CU/mo"
         ]
       },
       {
         "key": "billingDay",
-        "title": "每月到账日 (1–28)",
-        "description": "填 0 表示根据本机 colab.log 最早记录自动估算；填订阅扣款日可更精确推算 90 天到期倒计时。",
+        "title": "Monthly billing day (1–28)",
+        "description": "Set 0 to auto-estimate from your earliest local colab.log entry, or pick your subscription renewal day for tighter 90-day expiration estimates.",
         "type": "integer",
-        "default": 0
+        "default": 0,
+        "minimum": 0,
+        "maximum": 28
       },
       {
         "key": "colabBinPath",
-        "title": "colab CLI 路径",
-        "description": "留空则自动探测 ~/.local/bin/colab 及 GeminiDock 内置 venv 路径。",
+        "title": "colab CLI path",
+        "description": "Leave empty to auto-detect ~/.local/bin/colab and GeminiDock's venv.",
         "type": "string",
-        "default": ""
+        "default": "",
+        "placeholder": "Auto-detect"
       }
     ]
   },

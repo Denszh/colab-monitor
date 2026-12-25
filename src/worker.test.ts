@@ -1,5 +1,9 @@
 import { assert, test } from 'orca/testing'
+import { buildExpiryRatio, buildSparklineSvg, buildTrendChartSvg } from '../panel/charts.mjs'
+import { formatRelativeTime, resolveLang, t } from '../panel/i18n.mjs'
+import { chooseOwnKey, pluginKeyFromPath } from './open-panel'
 import {
+  computeHealthLevel,
   estimateExpiration,
   formatHours,
   mergeSessions,
@@ -49,11 +53,11 @@ test('parses eligibility and earliest balance timestamp from colab.log', () => {
     eligibleTpus: ['V6E1', 'V5E1']
   })
   assert.ok(meta.earliestObservedAt !== null)
-  assert.equal(new Date(meta.earliestObservedAt!).getMonth(), 10) // November (0-indexed)
+  assert.equal(new Date(meta.earliestObservedAt!).getMonth(), 10)
 })
 
 test('estimates 90-day FIFO expiration batches accurately', () => {
-  const now = new Date(2026, 11, 24, 12, 0, 0).getTime() // 2026-12-24
+  const now = new Date(2026, 11, 24, 12, 0, 0).getTime()
   const est = estimateExpiration({
     balance: 340,
     monthlyCu: 200,
@@ -70,8 +74,8 @@ test('estimates 90-day FIFO expiration batches accurately', () => {
 })
 
 test('does not invent earlier batches before earliestObservedAt when billingDay is auto', () => {
-  const now = new Date(2026, 11, 24, 12, 0, 0).getTime() // 2026-12-24
-  const observed = new Date(2026, 10, 26, 17, 10, 0).getTime() // 2026-11-26
+  const now = new Date(2026, 11, 24, 12, 0, 0).getTime()
+  const observed = new Date(2026, 10, 26, 17, 10, 0).getTime()
   const est = estimateExpiration({
     balance: 340.73,
     monthlyCu: 200,
@@ -85,13 +89,134 @@ test('does not invent earlier batches before earliestObservedAt when billingDay 
   assert.ok(est!.soonestDaysLeft >= 60 && est!.soonestDaysLeft <= 64)
 })
 
-test('handles empty session output and sample deduplication', () => {
+test('computes semantic health levels and sample deduplication', () => {
+  const baseSettings = {
+    language: 'auto' as const,
+    autoRefresh: true,
+    refreshIntervalSec: 300,
+    lowBalanceThreshold: 50,
+    planMonthlyCu: 200,
+    billingDay: 20,
+    colabBinPath: ''
+  }
+  const now = new Date(2026, 11, 24, 12, 0, 0).getTime()
+  assert.equal(
+    computeHealthLevel(
+      {
+        status: 'ok',
+        balance: 30,
+        usageRate: 0,
+        activeAssignments: 0,
+        earliestObservedAt: null,
+        settings: baseSettings
+      },
+      now
+    ),
+    'critical'
+  )
+  assert.equal(
+    computeHealthLevel(
+      {
+        status: 'ok',
+        balance: 180,
+        usageRate: 6.8,
+        activeAssignments: 1,
+        earliestObservedAt: null,
+        settings: baseSettings
+      },
+      now
+    ),
+    'strained'
+  )
+  assert.equal(
+    computeHealthLevel(
+      {
+        status: 'ok',
+        balance: 180,
+        usageRate: 1.5,
+        activeAssignments: 1,
+        earliestObservedAt: null,
+        settings: baseSettings
+      },
+      now
+    ),
+    'busy'
+  )
+  assert.equal(
+    computeHealthLevel(
+      {
+        status: 'ok',
+        balance: 180,
+        usageRate: 0,
+        activeAssignments: 0,
+        earliestObservedAt: null,
+        settings: baseSettings
+      },
+      now
+    ),
+    'ok'
+  )
+
   assert.deepEqual(parseSessionLines('[colab] No active sessions found on server.\n'), [])
   const h = [{ at: 1_000, balance: 320.5, usageRate: 0, activeAssignments: 0 }]
-  assert.equal(shouldRecordSample(h, { at: 60_000, balance: 320.5, usageRate: 0, activeAssignments: 0 }), false)
-  assert.equal(shouldRecordSample(h, { at: 60_000, balance: 319.5, usageRate: 0, activeAssignments: 0 }), true)
-  assert.equal(shouldRecordSample(h, { at: 700_000, balance: 320.5, usageRate: 0, activeAssignments: 0 }), true)
+  assert.equal(
+    shouldRecordSample(h, { at: 60_000, balance: 320.5, usageRate: 0, activeAssignments: 0 }),
+    false
+  )
+  assert.equal(
+    shouldRecordSample(h, { at: 60_000, balance: 319.5, usageRate: 0, activeAssignments: 0 }),
+    true
+  )
+  assert.equal(
+    shouldRecordSample(h, { at: 700_000, balance: 320.5, usageRate: 0, activeAssignments: 0 }),
+    true
+  )
   assert.equal(formatHours(0.5), '30m')
   assert.equal(formatHours(12.34), '12.3h')
   assert.equal(formatHours(250.9), '251h')
+})
+
+test('resolves own plugin key from path and listing', () => {
+  assert.equal(
+    pluginKeyFromPath(
+      '/Users/demo/Library/Application Support/Orca/plugins/Denszh.colab-monitor/abc123def4567890/src/open-panel.ts',
+      'colab-monitor'
+    ),
+    'Denszh.colab-monitor'
+  )
+  assert.equal(pluginKeyFromPath('/tmp/colab-monitor/src/open-panel.ts', 'colab-monitor'), null)
+  assert.equal(
+    chooseOwnKey(
+      [
+        { key: 'Denszh.colab-monitor', status: 'running', isDev: false, panels: true },
+        { key: 'local.colab-monitor', status: 'idle', isDev: true, panels: true }
+      ],
+      'Denszh.colab-monitor',
+      'colab-monitor'
+    ),
+    'Denszh.colab-monitor'
+  )
+})
+
+test('builds SVG sparkline, trend chart, expiry ratio, and bilingual i18n', () => {
+  const samples = [
+    { at: 1_000, balance: 350, usageRate: 0, activeAssignments: 0 },
+    { at: 2_000, balance: 335, usageRate: 6.8, activeAssignments: 1 },
+    { at: 3_000, balance: 320.5, usageRate: 6.8, activeAssignments: 1 }
+  ]
+  const spark = buildSparklineSvg(samples, { threshold: 50 })
+  assert.ok(spark.svg.includes('<linearGradient'))
+  assert.equal(spark.points.length, 3)
+
+  const trend = buildTrendChartSvg(samples)
+  assert.ok(trend.svg.includes('<svg') && trend.svg.includes('350'))
+  assert.equal(trend.peakBalance, 350)
+
+  assert.deepEqual(buildExpiryRatio(45), { pct: 50, tone: 'ok' })
+  assert.deepEqual(buildExpiryRatio(5), { pct: 6, tone: 'critical' })
+
+  assert.equal(resolveLang('auto', 'zh-CN'), 'zh-CN')
+  assert.equal(resolveLang('en', 'zh-CN'), 'en')
+  assert.equal(t('zh-CN', 'status.busy'), '计费中')
+  assert.equal(formatRelativeTime('en', 10_000, 15_000), 'just now')
 })

@@ -1,4 +1,4 @@
-import type { ColabEligibility, ColabSample, ColabSession } from './protocol'
+import type { ColabEligibility, ColabSample, ColabSession, ColabSnapshot, HealthLevel } from './protocol'
 
 export interface ParsedUsage {
   balance: number
@@ -12,9 +12,13 @@ export interface AcceleratorSpec {
   label: string
   arch: string
   vram: string
+  bandwidth: string
+  bf16Tflops: string
+  cliFlag: string
   rateMin: number
   rateMax: number
-  note: string
+  noteEn: string
+  noteZh: string
 }
 
 export interface ExpirationBatch {
@@ -43,9 +47,13 @@ export const ACCELERATOR_SPECS: readonly AcceleratorSpec[] = [
     label: 'H100',
     arch: 'Hopper',
     vram: '80 GB HBM3',
+    bandwidth: '3.35 TB/s',
+    bf16Tflops: '989 TFLOPS',
+    cliFlag: '--gpu H100',
     rateMin: 18.0,
     rateMax: 18.0,
-    note: '极速重算力（多限 Pro+）'
+    noteEn: 'Fastest training & benchmarks (usually Pro+)',
+    noteZh: '极速重算力（多限 Pro+）'
   },
   {
     id: 'G4',
@@ -53,9 +61,13 @@ export const ACCELERATOR_SPECS: readonly AcceleratorSpec[] = [
     label: 'G4 (RTX PRO 6000)',
     arch: 'Blackwell',
     vram: '96 GB GDDR7',
+    bandwidth: '1.60 TB/s',
+    bf16Tflops: '500 TFLOPS',
+    cliFlag: '--gpu G4',
     rateMin: 8.9,
     rateMax: 9.0,
-    note: '显存最大 / FP4 原生'
+    noteEn: 'Largest VRAM (96 GB) + native FP4/FP8',
+    noteZh: '显存最大（96 GB）+ 原生 FP4/FP8'
   },
   {
     id: 'A100-80',
@@ -63,9 +75,13 @@ export const ACCELERATOR_SPECS: readonly AcceleratorSpec[] = [
     label: 'A100 (80GB)',
     arch: 'Ampere',
     vram: '80 GB HBM2e',
+    bandwidth: '2.04 TB/s',
+    bf16Tflops: '312 TFLOPS',
+    cliFlag: '--gpu A100 --high-mem',
     rateMin: 6.8,
     rateMax: 12.8,
-    note: '大模型微调经典主力'
+    noteEn: 'LLM fine-tuning & high-memory training',
+    noteZh: '大模型微调经典主力'
   },
   {
     id: 'A100-40',
@@ -73,9 +89,13 @@ export const ACCELERATOR_SPECS: readonly AcceleratorSpec[] = [
     label: 'A100 (40GB)',
     arch: 'Ampere',
     vram: '40 GB HBM2e',
+    bandwidth: '1.56 TB/s',
+    bf16Tflops: '312 TFLOPS',
+    cliFlag: '--gpu A100',
     rateMin: 5.3,
     rateMax: 6.8,
-    note: '中型训练与评测'
+    noteEn: 'Medium-scale training & evaluations',
+    noteZh: '中型训练与评测'
   },
   {
     id: 'L4',
@@ -83,9 +103,13 @@ export const ACCELERATOR_SPECS: readonly AcceleratorSpec[] = [
     label: 'L4',
     arch: 'Ada Lovelace',
     vram: '24 GB GDDR6',
+    bandwidth: '300 GB/s',
+    bf16Tflops: '121 TFLOPS',
+    cliFlag: '--gpu L4',
     rateMin: 1.5,
     rateMax: 3.0,
-    note: '性价比主力 / 音视频 / LoRA'
+    noteEn: 'Best value workhorse for video, ASR & LoRA',
+    noteZh: '性价比主力（音视频 / ASR / LoRA）'
   },
   {
     id: 'T4',
@@ -93,19 +117,27 @@ export const ACCELERATOR_SPECS: readonly AcceleratorSpec[] = [
     label: 'T4',
     arch: 'Turing',
     vram: '16 GB GDDR6',
+    bandwidth: '320 GB/s',
+    bf16Tflops: '65 TFLOPS (FP16)',
+    cliFlag: '--gpu T4',
     rateMin: 1.0,
     rateMax: 1.3,
-    note: '最省额度 / 轻量推理'
+    noteEn: 'Lowest burn rate for lightweight inference',
+    noteZh: '最省额度，适合轻量推理'
   },
   {
     id: 'TPU-V6E1',
     apiKey: 'V6E1',
     label: 'TPU v6e-1',
     arch: 'Trillium',
-    vram: '32 GB HBM',
+    vram: '32 GB HBM3',
+    bandwidth: '1.64 TB/s',
+    bf16Tflops: '918 TFLOPS',
+    cliFlag: '--tpu V6E1',
     rateMin: 2.0,
     rateMax: 3.5,
-    note: 'JAX/XLA 算力直逼 H100'
+    noteEn: 'Near-H100 BF16 speed for JAX / XLA',
+    noteZh: 'JAX/XLA 算力直逼 H100'
   }
 ]
 
@@ -307,12 +339,10 @@ export function estimateExpiration(params: {
     remaining -= alloc
   }
 
-  // If balance exceeds 3x monthlyCu (e.g. stacked Pro subscription), fold extra into newest batch.
   if (remaining > 0.005 && batches.length > 0) {
     batches[0].remainingCu = Number((batches[0].remainingCu + remaining).toFixed(2))
   }
 
-  // Oldest remaining batch expires first (FIFO)
   batches.sort((a, b) => a.expiresAt - b.expiresAt)
   const soonest = batches[0]
   return {
@@ -323,6 +353,29 @@ export function estimateExpiration(params: {
     soonestCu: soonest.remainingCu,
     batches
   }
+}
+
+export function computeHealthLevel(
+  state: Pick<
+    ColabSnapshot,
+    'status' | 'balance' | 'usageRate' | 'activeAssignments' | 'earliestObservedAt' | 'settings'
+  >,
+  nowMs?: number
+): HealthLevel {
+  if (state.status === 'error') return 'critical'
+  if (state.balance === null) return 'unknown'
+  if (state.balance < state.settings.lowBalanceThreshold) return 'critical'
+  const rate = state.usageRate ?? 0
+  const expiry = estimateExpiration({
+    balance: state.balance,
+    monthlyCu: state.settings.planMonthlyCu,
+    billingDay: state.settings.billingDay,
+    earliestObservedAt: state.earliestObservedAt,
+    nowMs
+  })
+  if (rate >= 5 || (expiry && expiry.soonestDaysLeft <= 14)) return 'strained'
+  if (rate > 0 || state.activeAssignments > 0) return 'busy'
+  return 'ok'
 }
 
 export function formatShortDate(ms: number): string {

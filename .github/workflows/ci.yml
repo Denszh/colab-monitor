@@ -30,17 +30,18 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Repo hygiene & manifest check
+      - name: Repo hygiene, media limits & manifest check
         run: python3 scripts/check_repo.py
 
       - name: Verify JSON manifests
         run: python3 -m json.tool orca-plugin.json > /dev/null && python3 -m json.tool tsconfig.json > /dev/null
 
-      - name: Run pure parser unit tests (Node 22 native strip-types)
+      - name: Run unit assertions (parser, open-panel, charts, i18n)
         run: |
           node --experimental-strip-types --input-type=module - <<'JS'
           import assert from 'node:assert/strict'
           import {
+            computeHealthLevel,
             estimateExpiration,
             formatHours,
             mergeSessions,
@@ -49,6 +50,9 @@ jobs:
             parseUsageOutput,
             shouldRecordSample
           } from './src/parser.ts'
+          import { chooseOwnKey, pluginKeyFromPath } from './src/open-panel.ts'
+          import { buildExpiryRatio, buildSparklineSvg, buildTrendChartSvg } from './panel/charts.mjs'
+          import { formatRelativeTime, resolveLang, t } from './panel/i18n.mjs'
 
           assert.deepEqual(
             parseUsageOutput('Current balance: 320.50 compute units\nUsage rate: 2.15/hr\nActive assignments: 1\n'),
@@ -87,5 +91,45 @@ jobs:
             }),
             true
           )
-          console.log('✓ All parser assertions passed')
+          assert.equal(
+            computeHealthLevel({
+              status: 'ok',
+              balance: 30,
+              usageRate: 0,
+              activeAssignments: 0,
+              earliestObservedAt: null,
+              settings: {
+                language: 'auto',
+                autoRefresh: true,
+                refreshIntervalSec: 300,
+                lowBalanceThreshold: 50,
+                planMonthlyCu: 200,
+                billingDay: 20,
+                colabBinPath: ''
+              }
+            }),
+            'critical'
+          )
+
+          assert.equal(
+            pluginKeyFromPath('/opt/orca/plugins/Denszh.colab-monitor/0123456789abcdef/src/open-panel.ts', 'colab-monitor'),
+            'Denszh.colab-monitor'
+          )
+          assert.equal(
+            chooseOwnKey([{ key: 'Denszh.colab-monitor', status: 'running', isDev: false, panels: true }], null, 'colab-monitor'),
+            'Denszh.colab-monitor'
+          )
+
+          const spark = buildSparklineSvg([{ at: 1000, balance: 320, usageRate: 6.8, activeAssignments: 1 }])
+          assert.ok(spark.svg.includes('<linearGradient'))
+          const trend = buildTrendChartSvg([
+            { at: 1000, balance: 350, usageRate: 0, activeAssignments: 0 },
+            { at: 2000, balance: 320, usageRate: 6.8, activeAssignments: 1 }
+          ])
+          assert.ok(trend.svg.includes('350'))
+          assert.deepEqual(buildExpiryRatio(7), { pct: 8, tone: 'critical' })
+          assert.equal(resolveLang('auto', 'zh-CN'), 'zh-CN')
+          assert.equal(t('en', 'status.busy'), 'Active')
+          assert.equal(formatRelativeTime('en', 1000, 5000), 'just now')
+          console.log('✓ All CI assertions passed')
           JS

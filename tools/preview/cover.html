@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1600" />
+    <title>Colab Monitor Cover</title>
+    <link rel="stylesheet" href="/panel/style.css" />
+    <style>
+      html, body {
+        width: 1600px;
+        height: 1000px;
+        margin: 0;
+        overflow: hidden;
+        color: #eceef2;
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+        background:
+          radial-gradient(920px 620px at 78% 36%, rgb(250 204 21 / 0.14), transparent 70%),
+          radial-gradient(720px 520px at 14% 88%, rgb(74 222 128 / 0.10), transparent 70%),
+          #0b0b0e;
+      }
+      .stage {
+        width: 1600px;
+        height: 1000px;
+        display: grid;
+        grid-template-columns: 600px 1fr;
+        align-items: center;
+        gap: 36px;
+        padding: 0 56px 0 88px;
+      }
+      .brand-icon {
+        display: block;
+        width: 120px;
+        height: 120px;
+        margin-bottom: 32px;
+      }
+      .brand-title {
+        margin: 0 0 16px;
+        font-size: 62px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.05;
+      }
+      .brand-sub {
+        margin: 0 0 32px;
+        font-size: 24px;
+        line-height: 1.4;
+        color: #c2c6d0;
+      }
+      .highlights {
+        display: grid;
+        gap: 16px;
+      }
+      .hl {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 19px;
+        color: #a3a8b5;
+      }
+      .hl-pips {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 3px;
+        height: 18px;
+        flex: none;
+      }
+      .hl-pips span {
+        width: 5px;
+        border-radius: 1.5px;
+        background: currentColor;
+      }
+      .hl-pips span:nth-child(1) { height: 7px; }
+      .hl-pips span:nth-child(2) { height: 11px; }
+      .hl-pips span:nth-child(3) { height: 15px; }
+      .hl-pips span:nth-child(4) { height: 18px; }
+      .frames {
+        display: flex;
+        gap: 28px;
+        align-items: flex-start;
+        height: 1000px;
+        padding-top: 70px;
+        box-sizing: border-box;
+      }
+      .frame {
+        width: 410px;
+        height: 860px;
+        overflow: hidden;
+        border-radius: 16px;
+        background: #111216;
+        box-shadow: 0 24px 64px rgb(0 0 0 / 0.65), 0 0 0 1px #2b2e38;
+      }
+      .frame .cm {
+        padding: 14px 16px;
+        height: 860px;
+        overflow-y: auto;
+        scrollbar-width: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div>
+        <img class="brand-icon" src="/media/icon.png" alt="" />
+        <h1 class="brand-title">Colab Monitor</h1>
+        <p class="brand-sub">Your Google Colab compute units, active GPUs, and 90-day expiration countdown, live in one sidebar panel.</p>
+        <div class="highlights">
+          <div class="hl"><span class="hl-pips" style="color:#4ade80"><span></span><span></span><span></span><span></span></span><span>Live CU balance, burn rate &amp; sparkline history</span></div>
+          <div class="hl"><span class="hl-pips" style="color:#facc15"><span></span><span></span><span></span><span></span></span><span>Unlocked G4 96GB, A100, L4, T4 &amp; TPU runway matrix</span></div>
+          <div class="hl"><span class="hl-pips" style="color:#fb923c"><span></span><span></span><span></span><span></span></span><span>90-day FIFO expiry alerts &amp; one-click session stop</span></div>
+        </div>
+      </div>
+      <div class="frames">
+        <div class="frame"><main id="panel-left" class="cm"></main></div>
+        <div class="frame"><main id="panel-right" class="cm"></main></div>
+      </div>
+    </div>
+    <script type="module">
+      import { mountColabView } from '/panel/view.mjs'
+
+      const now = Date.now()
+      const DAY = 24 * 60 * 60 * 1000
+      const history = [
+        { at: now - 10 * 3600e3, balance: 368.4, usageRate: 0, activeAssignments: 0 },
+        { at: now - 8 * 3600e3, balance: 362.0, usageRate: 6.8, activeAssignments: 1 },
+        { at: now - 6 * 3600e3, balance: 353.5, usageRate: 6.8, activeAssignments: 1 },
+        { at: now - 4 * 3600e3, balance: 342.2, usageRate: 6.8, activeAssignments: 1 },
+        { at: now - 2 * 3600e3, balance: 330.6, usageRate: 6.8, activeAssignments: 1 },
+        { at: now - 1800e3, balance: 324.9, usageRate: 6.8, activeAssignments: 1 },
+        { at: now - 25e3, balance: 320.5, usageRate: 6.8, activeAssignments: 1 }
+      ]
+
+      const base = {
+        status: 'ok',
+        balance: 320.5,
+        usageRate: 6.8,
+        activeAssignments: 1,
+        sessions: [
+          {
+            name: 'gpu-train',
+            endpoint: 'm-s-demo-usw1c-9a2f',
+            hardware: 'A100',
+            shape: 'High-RAM',
+            variant: 'GPU',
+            status: 'BUSY (train.py)',
+            isOrphan: false
+          }
+        ],
+        eligibility: {
+          eligibleGpus: ['G4', 'A100', 'L4', 'T4'],
+          ineligibleGpus: ['H100'],
+          eligibleTpus: ['V6E1', 'V5E1']
+        },
+        earliestObservedAt: now - 28 * DAY,
+        lastUpdated: now - 12e3,
+        history,
+        error: null,
+        errorKind: 'none',
+        colabPath: '/usr/local/bin/colab',
+        refreshing: false,
+        settings: {
+          language: 'en',
+          autoRefresh: true,
+          refreshIntervalSec: 300,
+          lowBalanceThreshold: 50,
+          planMonthlyCu: 200,
+          billingDay: 20,
+          colabBinPath: ''
+        }
+      }
+
+      mountColabView(document.getElementById('panel-left'), {
+        preview: true,
+        initialState: base,
+        initialTab: 'overview',
+        initialLocale: 'en'
+      })
+
+      mountColabView(document.getElementById('panel-right'), {
+        preview: true,
+        initialState: { ...base, usageRate: 0, activeAssignments: 0, sessions: [] },
+        initialTab: 'overview',
+        initialExpandedGpu: 'G4',
+        initialScroll: 480,
+        initialLocale: 'en'
+      })
+    </script>
+  </body>
+</html>

@@ -3,8 +3,10 @@ import { accessSync, constants, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
+import { openOwnPanel } from './open-panel'
 import {
   classifyError,
+  computeHealthLevel,
   mergeSessions,
   parseColabLogMetadata,
   parseSessionLines,
@@ -18,6 +20,7 @@ const STORAGE_HISTORY_KEY = 'colab-monitor:history'
 const STORAGE_LOW_NOTIFIED_KEY = 'colab-monitor:low-notified'
 const MAX_HISTORY_SAMPLES = 120
 const DEFAULT_SETTINGS: ColabSettings = {
+  language: 'auto',
   autoRefresh: true,
   refreshIntervalSec: 300,
   lowBalanceThreshold: 50,
@@ -29,6 +32,7 @@ const DEFAULT_SETTINGS: ColabSettings = {
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let activeRefresh: Promise<ColabSnapshot> | null = null
 let currentState: ColabSnapshot = makeInitialState()
+let lastLocale = 'en'
 const disposables: Array<{ dispose(): void }> = []
 
 function makeInitialState(): ColabSnapshot {
@@ -48,6 +52,13 @@ function makeInitialState(): ColabSnapshot {
     refreshing: false,
     settings: { ...DEFAULT_SETTINGS }
   }
+}
+
+function effectiveLang(settings: ColabSettings): 'zh-CN' | 'en' {
+  if (settings.language === 'zh-CN' || settings.language === 'en') {
+    return settings.language
+  }
+  return lastLocale.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en'
 }
 
 function isExecutable(filePath: string): boolean {
@@ -133,7 +144,12 @@ function execColab(
 async function readSettings(orca: OrcaWorkerApi): Promise<ColabSettings> {
   try {
     const all = await orca.settings.get()
+    const lang =
+      all.language === 'en' || all.language === 'zh-CN' || all.language === 'auto'
+        ? all.language
+        : DEFAULT_SETTINGS.language
     return {
+      language: lang,
       autoRefresh:
         typeof all.autoRefresh === 'boolean' ? all.autoRefresh : DEFAULT_SETTINGS.autoRefresh,
       refreshIntervalSec:
@@ -214,6 +230,7 @@ async function persistAndBroadcast(orca: OrcaWorkerApi, state: ColabSnapshot): P
 }
 
 async function updateStatusBar(orca: OrcaWorkerApi, state: ColabSnapshot): Promise<void> {
+  const zh = effectiveLang(state.settings) === 'zh-CN'
   try {
     if (state.status === 'error') {
       await orca.host.call('statusBar.update', {
@@ -221,7 +238,9 @@ async function updateStatusBar(orca: OrcaWorkerApi, state: ColabSnapshot): Promi
         text: 'Colab !',
         icon: 'warning',
         tone: 'danger',
-        tooltip: `Colab 监控异常：${state.error ?? '请检查登录或 CLI'}（点击重试）`
+        tooltip: zh
+          ? `Colab 监控异常：${state.error ?? '请检查登录或 CLI'}（点击打开面板）`
+          : `Colab Monitor error: ${state.error ?? 'check auth or CLI'} (click to open)`
       })
       return
     }
@@ -231,13 +250,14 @@ async function updateStatusBar(orca: OrcaWorkerApi, state: ColabSnapshot): Promi
         text: 'Colab --',
         icon: 'gauge',
         tone: 'neutral',
-        tooltip: 'Google Colab 算力监控（点击立即刷新）'
+        tooltip: zh ? 'Colab 算力监控（点击打开面板）' : 'Colab Monitor — click to open'
       })
       return
     }
 
     const balText = state.balance >= 100 ? state.balance.toFixed(0) : state.balance.toFixed(1)
     const rate = state.usageRate ?? 0
+    const level = computeHealthLevel(state)
     const low = state.balance < state.settings.lowBalanceThreshold
 
     if (rate > 0 || state.activeAssignments > 0) {
@@ -246,8 +266,10 @@ async function updateStatusBar(orca: OrcaWorkerApi, state: ColabSnapshot): Promi
         id: 'colab-usage',
         text: `Colab ${balText} CU${rateText}`,
         icon: 'zap',
-        tone: low ? 'danger' : 'warning',
-        tooltip: `计费中：${state.activeAssignments} 个活跃实例，${rate.toFixed(2)} CU/hr，余额 ${state.balance.toFixed(2)} CU（点击刷新）`
+        tone: level === 'critical' ? 'danger' : 'warning',
+        tooltip: zh
+          ? `计费中：${state.activeAssignments} 个活跃实例，${rate.toFixed(2)} CU/hr，余额 ${state.balance.toFixed(2)} CU（点击打开）`
+          : `Burning: ${state.activeAssignments} active, ${rate.toFixed(2)} CU/hr, ${state.balance.toFixed(2)} CU left (click to open)`
       })
       return
     }
@@ -256,8 +278,10 @@ async function updateStatusBar(orca: OrcaWorkerApi, state: ColabSnapshot): Promi
       id: 'colab-usage',
       text: `Colab ${balText} CU`,
       icon: 'gauge',
-      tone: low ? 'danger' : 'success',
-      tooltip: `空闲：余额 ${state.balance.toFixed(2)} CU，活跃实例 0（点击刷新）`
+      tone: low ? 'danger' : level === 'strained' ? 'warning' : 'success',
+      tooltip: zh
+        ? `空闲：余额 ${state.balance.toFixed(2)} CU，活跃实例 0（点击打开）`
+        : `Idle: ${state.balance.toFixed(2)} CU left, 0 active sessions (click to open)`
     })
   } catch (err) {
     orca.log(`statusBar.update skipped: ${String(err)}`)
@@ -267,16 +291,20 @@ async function updateStatusBar(orca: OrcaWorkerApi, state: ColabSnapshot): Promi
 async function maybeNotifyLowBalance(
   orca: OrcaWorkerApi,
   balance: number,
-  threshold: number
+  threshold: number,
+  settings: ColabSettings
 ): Promise<void> {
   if (threshold <= 0) return
+  const zh = effectiveLang(settings) === 'zh-CN'
   const already = (await orca.storage.get(STORAGE_LOW_NOTIFIED_KEY)) === true
   if (balance < threshold && !already) {
     await orca.storage.set(STORAGE_LOW_NOTIFIED_KEY, true)
     try {
       await orca.host.call('notifications.show', {
-        title: 'Colab 算力余额偏低',
-        body: `当前余额 ${balance.toFixed(2)} CU，低于预警阈值 ${threshold} CU。`,
+        title: zh ? 'Colab 算力余额偏低' : 'Colab Compute Units Low',
+        body: zh
+          ? `当前余额 ${balance.toFixed(2)} CU，低于预警阈值 ${threshold} CU。`
+          : `Remaining balance ${balance.toFixed(2)} CU is below your ${threshold} CU threshold.`,
         tone: 'warning'
       })
     } catch (err) {
@@ -292,6 +320,7 @@ async function runRefresh(orca: OrcaWorkerApi, silent = false): Promise<ColabSna
 
   const task = (async (): Promise<ColabSnapshot> => {
     const settings = await readSettings(orca)
+    const zh = effectiveLang(settings) === 'zh-CN'
     if (!silent) {
       currentState = { ...currentState, refreshing: true, settings }
       orca.panels.post('colab.state', currentState)
@@ -303,8 +332,12 @@ async function runRefresh(orca: OrcaWorkerApi, silent = false): Promise<ColabSna
         ...currentState,
         status: 'error',
         error: settings.colabBinPath
-          ? `未找到可执行文件：${settings.colabBinPath}`
-          : '未找到 colab CLI，请先安装 google-colab-cli',
+          ? zh
+            ? `未找到可执行文件：${settings.colabBinPath}`
+            : `Executable not found: ${settings.colabBinPath}`
+          : zh
+            ? '未找到 colab CLI，请先安装 google-colab-cli'
+            : 'colab CLI not found — install google-colab-cli first',
         errorKind: 'missing_cli',
         colabPath: null,
         refreshing: false,
@@ -318,7 +351,7 @@ async function runRefresh(orca: OrcaWorkerApi, silent = false): Promise<ColabSna
       const usageRes = await execColab(binPath, ['usage'])
       const usage = parseUsageOutput(usageRes.stdout)
       if (!usage) {
-        throw new Error(`无法解析 colab usage 输出：${usageRes.stdout.slice(0, 180)}`)
+        throw new Error(`Unexpected colab usage output: ${usageRes.stdout.slice(0, 180)}`)
       }
 
       const [sessionsRes, statusRes] = await Promise.allSettled([
@@ -362,7 +395,7 @@ async function runRefresh(orca: OrcaWorkerApi, silent = false): Promise<ColabSna
         settings
       }
 
-      await maybeNotifyLowBalance(orca, usage.balance, settings.lowBalanceThreshold)
+      await maybeNotifyLowBalance(orca, usage.balance, settings.lowBalanceThreshold, settings)
       await persistAndBroadcast(orca, next)
       return next
     } catch (err) {
@@ -436,8 +469,14 @@ export async function activate(orca: OrcaWorkerApi): Promise<void> {
   await updateStatusBar(orca, currentState)
   schedulePolling(orca, currentState.settings)
 
-  orca.panels.handle('colab.getState', async () => currentState)
-  orca.panels.handle('colab.refresh', async (input) => runRefresh(orca, Boolean(input?.silent)))
+  orca.panels.handle('colab.getState', async (input) => {
+    if (input?.locale) lastLocale = input.locale
+    return currentState
+  })
+  orca.panels.handle('colab.refresh', async (input) => {
+    if (input?.locale) lastLocale = input.locale
+    return runRefresh(orca, Boolean(input?.silent))
+  })
   orca.panels.handle('colab.stopSession', async ({ target }) => stopTarget(orca, target))
   orca.panels.handle('colab.stopAll', async () => stopAllSessions(orca))
   orca.panels.handle('colab.clearHistory', async () => {
@@ -458,17 +497,31 @@ export async function activate(orca: OrcaWorkerApi): Promise<void> {
     return next
   })
 
+  orca.commands.register('colab.show', async () => {
+    void runRefresh(orca, true)
+    const opened = await openOwnPanel('colab-monitor', 'colab-monitor', (m) => orca.log(m))
+    return opened ? 'Colab Monitor opened' : 'Could not open Colab Monitor panel'
+  })
+
   orca.commands.register('colab.refresh', async () => {
     const state = await runRefresh(orca, false)
+    const zh = effectiveLang(state.settings) === 'zh-CN'
     if (state.status === 'error') {
-      return `Colab 刷新失败：${state.error ?? '未知错误'}`
+      return zh
+        ? `Colab 刷新失败：${state.error ?? '未知错误'}`
+        : `Colab refresh failed: ${state.error ?? 'unknown error'}`
     }
-    return `Colab 余额 ${state.balance?.toFixed(2) ?? '--'} CU | 速率 ${(state.usageRate ?? 0).toFixed(2)}/hr | 活跃实例 ${state.activeAssignments}`
+    return zh
+      ? `Colab 余额 ${state.balance?.toFixed(2) ?? '--'} CU | 速率 ${(state.usageRate ?? 0).toFixed(2)}/hr | 活跃实例 ${state.activeAssignments}`
+      : `Colab ${state.balance?.toFixed(2) ?? '--'} CU | ${(state.usageRate ?? 0).toFixed(2)}/hr | ${state.activeAssignments} active`
   })
 
   orca.commands.register('colab.stopAll', async () => {
     const state = await stopAllSessions(orca)
-    return `已执行停止全部实例，当前活跃实例：${state.activeAssignments}`
+    const zh = effectiveLang(state.settings) === 'zh-CN'
+    return zh
+      ? `已执行停止全部实例，当前活跃实例：${state.activeAssignments}`
+      : `Stopped all sessions. Active remaining: ${state.activeAssignments}`
   })
 
   disposables.push(
