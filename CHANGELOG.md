@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.1.1] - 2026-12-25
+
+### Fixed
+- Fixed `.cm-btn--primary` ("Fallback Launch" / "梯队一键开卡" and "Keep Running") contrast in Orca's dark theme by using explicit `--cm-cta-bg` / `--cm-cta-fg` tokens instead of inheriting Orca's light `--orca-primary` foreground color.
+
 ## [2.1.0] - 2026-12-25
 
 ### Added

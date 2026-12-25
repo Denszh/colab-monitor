@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://orca.dev/plugins/denszh/colab-monitor"><img src="https://img.shields.io/badge/Orca-Plugin%20Directory-0D9488?style=for-the-badge&logo=github&logoColor=white" alt="Orca Plugin Directory" /></a>
-  <a href="https://github.com/Denszh/colab-monitor/releases/latest"><img src="https://img.shields.io/badge/Version-v2.1.0-0F3A8A?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.1.0" /></a>
+  <a href="https://github.com/Denszh/colab-monitor/releases/latest"><img src="https://img.shields.io/badge/Version-v2.1.1-0F3A8A?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.1.1" /></a>
   <a href="https://github.com/Denszh/colab-monitor/actions/workflows/ci.yml"><img src="https://github.com/Denszh/colab-monitor/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3DA639?style=for-the-badge" alt="License MIT" /></a>
 </p>
@@ -52,7 +52,7 @@
 1. Open [Colab Monitor on Orca Plugins](https://orca.dev/plugins/denszh/colab-monitor) and click **Open in Orca**, or run:
 
 ```bash
-orca plugin install https://github.com/Denszh/colab-monitor#v2.1.0 --json
+orca plugin install https://github.com/Denszh/colab-monitor#v2.1.1 --json
 ```
 
 2. Review the requested permissions (`storage:own`, `settings:own`, `notifications:show`) and confirm with the printed `--approve <fingerprint>` flag.

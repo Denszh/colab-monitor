@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://orca.dev/plugins/denszh/colab-monitor"><img src="https://img.shields.io/badge/Orca-Plugin%20Directory-0D9488?style=for-the-badge&logo=github&logoColor=white" alt="Orca 插件市场" /></a>
-  <a href="https://github.com/Denszh/colab-monitor/releases/latest"><img src="https://img.shields.io/badge/Version-v2.1.0-0F3A8A?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.1.0" /></a>
+  <a href="https://github.com/Denszh/colab-monitor/releases/latest"><img src="https://img.shields.io/badge/Version-v2.1.1-0F3A8A?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.1.1" /></a>
   <a href="https://github.com/Denszh/colab-monitor/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-passing-3DA639?style=for-the-badge" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3DA639?style=for-the-badge" alt="License MIT" /></a>
 </p>
@@ -50,7 +50,7 @@
 1. 打开 [Orca 插件市场页面](https://orca.dev/plugins/denszh/colab-monitor) 点击 **Open in Orca**，或在终端执行：
 
 ```bash
-orca plugin install https://github.com/Denszh/colab-monitor#v2.1.0 --json
+orca plugin install https://github.com/Denszh/colab-monitor#v2.1.1 --json
 ```
 
 2. 核对提示的权限清单（`storage:own`、`settings:own`、`notifications:show`）后带上打印的 `--approve <fingerprint>` 确认安装。

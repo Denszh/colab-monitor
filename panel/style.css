@@ -26,6 +26,8 @@
   --cm-amber: #d97706;
   --cm-cyan: #0891b2;
   --cm-cyan-soft: rgb(8 145 178 / 0.11);
+  --cm-cta-bg: #2563eb;
+  --cm-cta-fg: #ffffff;
   --cm-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
 }
 
@@ -52,6 +54,8 @@ html.dark {
   --cm-amber: #fbbf24;
   --cm-cyan: #22d3ee;
   --cm-cyan-soft: rgb(34 211 238 / 0.12);
+  --cm-cta-bg: #3b82f6;
+  --cm-cta-fg: #ffffff;
   --cm-shadow: 0 4px 16px rgb(0 0 0 / 0.28);
 }
 
@@ -79,6 +83,8 @@ html.dark {
     --cm-amber: #fbbf24;
     --cm-cyan: #22d3ee;
     --cm-cyan-soft: rgb(34 211 238 / 0.12);
+    --cm-cta-bg: #3b82f6;
+    --cm-cta-fg: #ffffff;
     --cm-shadow: 0 4px 16px rgb(0 0 0 / 0.28);
   }
 }
@@ -729,14 +735,14 @@ body {
 }
 
 .cm-btn--primary {
-  color: #fff;
-  background: var(--cm-primary);
-  border-color: var(--cm-primary);
+  color: var(--cm-cta-fg);
+  background: var(--cm-cta-bg);
+  border-color: var(--cm-cta-bg);
 }
 
 .cm-btn--primary:hover:not(:disabled) {
   filter: brightness(1.08);
-  background: var(--cm-primary);
+  background: var(--cm-cta-bg);
 }
 
 .cm-btn--accent {

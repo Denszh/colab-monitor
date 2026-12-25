@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "colab-monitor",
   "name": "Colab Monitor",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Google Colab GPU/TPU & compute-unit workstation for Orca: smart fallback GPU launch, polite GPU waitlist with auto-release, one-click browser/SSH/Agent handoff, idle-burn alerts, 24h availability heatmap, and 90-day FIFO expiration countdown.",
   "author": {
     "name": "Denszh",
