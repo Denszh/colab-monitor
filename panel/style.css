@@ -728,11 +728,145 @@ body {
   color: var(--cm-muted-fg);
 }
 
+.cm-btn--primary {
+  color: #fff;
+  background: var(--cm-primary);
+  border-color: var(--cm-primary);
+}
+
+.cm-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--cm-primary);
+}
+
+.cm-btn--accent {
+  color: var(--cm-cyan);
+  border-color: color-mix(in srgb, var(--cm-cyan) 38%, transparent);
+  background: var(--cm-cyan-soft);
+}
+
 .cm-btn-row {
   display: flex;
   justify-content: flex-end;
   gap: 6px;
   margin-top: 8px;
+}
+
+.cm-action-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+/* Smart Launcher & Waitlist */
+.cm-tier-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 10px;
+}
+
+.cm-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--cm-border);
+  background: var(--cm-muted);
+  color: var(--cm-muted-fg);
+  font-size: 11px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.cm-tier-pill[aria-pressed='true'] {
+  color: var(--cm-ok);
+  background: var(--cm-ok-soft);
+  border-color: color-mix(in srgb, var(--cm-ok) 36%, transparent);
+}
+
+.cm-tier-pill:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.cm-launch-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cm-wait-banner {
+  margin-top: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--cm-cyan-soft);
+  border: 1px solid color-mix(in srgb, var(--cm-cyan) 32%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cm-wait-title {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--cm-cyan);
+}
+
+.cm-wait-sub {
+  font-size: 11px;
+  color: var(--cm-fg);
+  opacity: 0.85;
+}
+
+/* 24-Hour Availability Heatmap */
+.cm-heatmap {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 3px;
+  height: 28px;
+  margin-top: 6px;
+}
+
+.cm-hm-cell {
+  border-radius: 3px;
+  background: var(--cm-muted);
+  border: 1px solid color-mix(in srgb, var(--cm-border) 50%, transparent);
+  transition: transform 120ms ease;
+}
+
+.cm-hm-cell:hover {
+  transform: scaleY(1.12);
+}
+
+.cm-hm-cell[data-rate='high'] {
+  background: var(--cm-ok);
+  border-color: transparent;
+}
+
+.cm-hm-cell[data-rate='mid'] {
+  background: var(--cm-busy);
+  border-color: transparent;
+}
+
+.cm-hm-cell[data-rate='low'] {
+  background: var(--cm-critical);
+  border-color: transparent;
+  opacity: 0.78;
+}
+
+.cm-hm-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--cm-muted-fg);
+  font-family: var(--cm-mono);
+  margin-top: 4px;
 }
 
 /* Expiration timeline rows */

@@ -36,26 +36,9 @@
         gap: 32px;
         padding: 0 44px 0 64px;
       }
-      .copy h1 {
-        font-size: 36px;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        margin: 0 0 16px;
-      }
-      .copy p {
-        font-size: 16px;
-        line-height: 1.55;
-        opacity: 0.78;
-        margin: 0 0 14px;
-      }
-      .frames {
-        display: flex;
-        gap: 24px;
-        align-items: flex-start;
-        height: 800px;
-        padding-top: 40px;
-        box-sizing: border-box;
-      }
+      .copy h1 { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 16px; }
+      .copy p { font-size: 16px; line-height: 1.55; opacity: 0.78; margin: 0 0 14px; }
+      .frames { display: flex; gap: 24px; align-items: flex-start; height: 800px; padding-top: 40px; box-sizing: border-box; }
       .frame {
         width: 380px;
         height: 720px;
@@ -65,12 +48,7 @@
         background: var(--cm-bg);
         box-shadow: 0 22px 54px rgb(0 0 0 / 0.28);
       }
-      .frame .cm {
-        padding: 12px 14px;
-        height: 720px;
-        overflow-y: auto;
-        scrollbar-width: none;
-      }
+      .frame .cm { padding: 12px 14px; height: 720px; overflow-y: auto; scrollbar-width: none; }
     </style>
   </head>
   <body>
@@ -105,6 +83,20 @@
         { at: now - 25e3, balance: 320.5, usageRate: 6.8, activeAssignments: 1 }
       ]
 
+      const availability = [
+        { at: now, hour: 1, tier: 'G4', outcome: 'ok' },
+        { at: now, hour: 2, tier: 'G4', outcome: 'ok' },
+        { at: now, hour: 4, tier: 'A100-80', outcome: 'ok' },
+        { at: now, hour: 6, tier: 'G4', outcome: 'ok' },
+        { at: now, hour: 9, tier: 'G4', outcome: 'capacity' },
+        { at: now, hour: 10, tier: 'G4', outcome: 'capacity' },
+        { at: now, hour: 14, tier: 'A100-80', outcome: 'capacity' },
+        { at: now, hour: 15, tier: 'L4', outcome: 'ok' },
+        { at: now, hour: 16, tier: 'L4', outcome: 'capacity' },
+        { at: now, hour: 21, tier: 'G4', outcome: 'ok' },
+        { at: now, hour: 23, tier: 'G4', outcome: 'ok' }
+      ]
+
       const burningState = {
         status: 'ok',
         balance: 320.5,
@@ -129,6 +121,10 @@
         earliestObservedAt: now - 28 * DAY,
         lastUpdated: now - 12e3,
         history,
+        availability,
+        waitlist: null,
+        pendingClaim: null,
+        idleSinceByEndpoint: {},
         error: null,
         errorKind: 'none',
         colabPath: '/usr/local/bin/colab',
@@ -140,40 +136,55 @@
           lowBalanceThreshold: 50,
           planMonthlyCu: 200,
           billingDay: 20,
+          idleAlertMinutes: 15,
+          waitlistIntervalSec: 180,
+          waitlistAutoReleaseMin: 15,
           colabBinPath: ''
         }
       }
 
-      const idleState = {
+      const idleWaitlistState = {
         ...burningState,
         usageRate: 0,
         activeAssignments: 0,
-        sessions: []
+        sessions: [],
+        waitlist: {
+          active: true,
+          tiers: ['G4', 'A100-80'],
+          sessionName: 'gpu-g4',
+          attempt: 2,
+          maxAttempts: 12,
+          intervalSec: 180,
+          nextRetryAt: now + 95_000,
+          lastAttemptAt: now - 85_000,
+          lastMessage: 'G4 (96GB) at capacity',
+          tryingTier: null
+        }
       }
 
       if (scene === 'trends') {
         document.getElementById('p1').textContent =
-          'Track every balance change in a local 120-sample ledger with peak/spent metrics and an interactive multi-stop balance curve.'
+          '24-hour GPU availability heatmap reveals when G4 and A100 actually open up, alongside your 120-sample balance curve.'
         document.getElementById('p2').textContent =
-          'Tune poll interval, low-balance alerts, billing day, and English / 简体中文 right inside the panel.'
+          'Configure idle-burn alerts, polite waitlist intervals, auto-release timeouts, and English / 简体中文 right inside the panel.'
 
         mountColabView(document.getElementById('panel-left'), {
           preview: true,
-          initialState: idleState,
+          initialState: burningState,
           initialTab: 'trend',
           initialLocale: 'en'
         })
         mountColabView(document.getElementById('panel-right'), {
           preview: true,
-          initialState: idleState,
+          initialState: burningState,
           initialTab: 'settings',
           initialLocale: 'en'
         })
       } else {
         document.getElementById('p1').textContent =
-          'Live compute-unit balance, active GPU/TPU burn rate, 90-day FIFO expiration countdown, and one-click session stop inside Orca.'
+          'Smart GPU fallback launch across G4 → A100 → L4 → T4, polite waitlist with auto-release, and one-click Notebook / SSH / Agent handoff.'
         document.getElementById('p2').textContent =
-          'Inspect unlocked accelerators (G4 96GB, A100, L4, T4, TPU v6e), compare hourly runway, and copy launch flags in one click.'
+          'Monitor live CU burn, 90-day FIFO expiration batches, and unlocked accelerators without leaving Orca.'
 
         mountColabView(document.getElementById('panel-left'), {
           preview: true,
@@ -183,9 +194,8 @@
         })
         mountColabView(document.getElementById('panel-right'), {
           preview: true,
-          initialState: idleState,
+          initialState: idleWaitlistState,
           initialTab: 'overview',
-          initialExpandedGpu: 'G4',
           initialScroll: 430,
           initialLocale: 'en'
         })

@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.1.0] - 2026-12-25
+
+### Added
+- **Smart GPU Fallback Launch**: one-click ladder launch across `G4 → A100 (80GB) → A100 (40GB) → L4 → T4` (or custom presets/toggles), automatically cascading on capacity (`502/503/504`) and skipping ineligible tiers (`400`).
+- **Polite GPU Waitlist + Auto-Release**: bounded, rate-limit-friendly waitlist (`>=120s` interval, max 20 attempts) with desktop alerts on allocation and automatic stop of unclaimed `IDLE` runtimes (`waitlistAutoReleaseMin`).
+- **One-Click Handoff**: active runtime cards now include **Open Notebook** (direct `colab url` attachment), **SSH** (`colab ssh -s <name>`), and **Agent** prompt copy buttons.
+- **24-Hour Availability Heatmap**: local hourly GPU allocation success rate visualization in the Trend tab.
+- **Idle Burn Alerts**: desktop notification when an active runtime remains `IDLE` continuously past `idleAlertMinutes`.
+
 ## [2.0.0] - 2026-12-25
 
 ### Changed

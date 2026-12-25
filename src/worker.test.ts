@@ -3,6 +3,14 @@ import { buildExpiryRatio, buildSparklineSvg, buildTrendChartSvg } from '../pane
 import { formatRelativeTime, resolveLang, t } from '../panel/i18n.mjs'
 import { chooseOwnKey, pluginKeyFromPath } from './open-panel'
 import {
+  buildColabNotebookUrl,
+  clampWaitlistPolicy,
+  classifyAllocError,
+  filterEligibleTiers,
+  summarizeAvailabilityByHour,
+  updateIdleTracker
+} from './allocator'
+import {
   computeHealthLevel,
   estimateExpiration,
   formatHours,
@@ -219,4 +227,43 @@ test('builds SVG sparkline, trend chart, expiry ratio, and bilingual i18n', () =
   assert.equal(resolveLang('en', 'zh-CN'), 'en')
   assert.equal(t('zh-CN', 'status.busy'), '计费中')
   assert.equal(formatRelativeTime('en', 10_000, 15_000), 'just now')
+})
+
+test('clamps waitlist policy, filters ineligible GPUs, and classifies alloc errors', () => {
+  assert.deepEqual(clampWaitlistPolicy(10, 99), { intervalSec: 120, maxAttempts: 20 })
+  assert.deepEqual(clampWaitlistPolicy(180, 12), { intervalSec: 180, maxAttempts: 12 })
+
+  const eligible = filterEligibleTiers(['H100', 'G4', 'A100-80', 'G4'], ['H100'])
+  assert.deepEqual(
+    eligible.map((t) => t.id),
+    ['G4', 'A100-80']
+  )
+
+  assert.equal(classifyAllocError('Backend rejected accelerator G4 (HTTP 400)'), 'entitlement')
+  assert.equal(classifyAllocError('Backend returned HTTP 503 capacity unavailable'), 'capacity')
+  assert.equal(classifyAllocError('Allocation request timed out'), 'timeout')
+  assert.equal(classifyAllocError('HTTP 401 unauthorized oauth token'), 'auth')
+
+  const url = buildColabNotebookUrl('m-s-demo-123')
+  assert.ok(url.includes('dbu=%2Ftun%2Fm%2Fm-s-demo-123'))
+  assert.ok(url.includes('#datalabBackendUrl=https://colab.research.google.com/tun/m/m-s-demo-123'))
+
+  const hm = summarizeAvailabilityByHour([
+    { at: 1, hour: 2, tier: 'G4', outcome: 'ok' },
+    { at: 2, hour: 2, tier: 'G4', outcome: 'capacity' },
+    { at: 3, hour: 14, tier: 'G4', outcome: 'capacity' }
+  ])
+  assert.equal(hm[2].rate, 0.5)
+  assert.equal(hm[14].rate, 0)
+  assert.equal(hm[5].rate, null)
+
+  const idleMap = updateIdleTracker(
+    { 'ep-1': 1000 },
+    [
+      { name: 's1', endpoint: 'ep-1', hardware: 'A100', shape: 'High-RAM', variant: 'GPU', status: 'IDLE', isOrphan: false },
+      { name: 's2', endpoint: 'ep-2', hardware: 'L4', shape: 'Standard', variant: 'GPU', status: 'BUSY (run.py)', isOrphan: false }
+    ],
+    5000
+  )
+  assert.deepEqual(idleMap, { 'ep-1': 1000 })
 })

@@ -3,8 +3,8 @@
   "manifestVersion": 2,
   "id": "colab-monitor",
   "name": "Colab Monitor",
-  "version": "2.0.0",
-  "description": "Live Google Colab GPU/TPU & compute-unit monitor for Orca: track CU balance, burn rate, active runtimes, 90-day FIFO expiration countdown, and unlocked accelerators (G4 96GB, A100, L4, T4, TPU) with live charts in one sidebar panel.",
+  "version": "2.1.0",
+  "description": "Google Colab GPU/TPU & compute-unit workstation for Orca: smart fallback GPU launch, polite GPU waitlist with auto-release, one-click browser/SSH/Agent handoff, idle-burn alerts, 24h availability heatmap, and 90-day FIFO expiration countdown.",
   "author": {
     "name": "Denszh",
     "url": "https://github.com/Denszh"
@@ -15,25 +15,25 @@
   "icon": "media/icon.png",
   "cover": {
     "path": "media/cover.png",
-    "alt": "Colab Monitor in dark theme showing CU balance sparkline, active A100 burn rate, 90-day FIFO expiration countdown, and unlocked GPU/TPU matrix."
+    "alt": "Colab Monitor dark theme: CU balance sparkline, active A100 burn, smart GPU launcher, 90-day FIFO expiry, and GPU/TPU matrix."
   },
   "screenshots": [
     {
       "path": "media/screenshot-dark.png",
-      "alt": "Colab Monitor dark theme: overview with live CU sparkline, active A100 session, expiration timeline, and interactive GPU runway matrix.",
-      "caption": "Overview, active GPU burn tracking, and hardware runway matrix (Dark)",
+      "alt": "Colab Monitor dark theme: overview with live CU sparkline, active A100 handoff, smart GPU launcher, and hardware runway matrix.",
+      "caption": "Smart GPU fallback launch, active burn tracking, and hardware runway matrix (Dark)",
       "theme": "dark"
     },
     {
       "path": "media/screenshot-light.png",
-      "alt": "Colab Monitor light theme: overview with CU balance, unlocked accelerators, and interactive GPU runway matrix.",
-      "caption": "Overview, unlocked accelerators, and hardware runway matrix (Light)",
+      "alt": "Colab Monitor light theme: overview with CU balance, smart GPU launcher, unlocked accelerators, and interactive GPU runway matrix.",
+      "caption": "Smart GPU launch, unlocked accelerators, and hardware runway matrix (Light)",
       "theme": "light"
     },
     {
       "path": "media/screenshot-trends.png",
-      "alt": "Colab Monitor dark theme: Trends tab with multi-stop balance curve and sample ledger beside the Preferences tab.",
-      "caption": "Balance trends, sample ledger, and live preferences",
+      "alt": "Colab Monitor dark theme: Trends tab with 24-hour GPU availability heatmap, multi-stop balance curve, and Preferences tab.",
+      "caption": "24h GPU availability heatmap, balance trends, and live preferences",
       "theme": "dark"
     }
   ],
@@ -61,6 +61,10 @@
       {
         "id": "colab.refresh",
         "title": "Colab Monitor: Refresh Usage"
+      },
+      {
+        "id": "colab.cancelWaitlist",
+        "title": "Colab Monitor: Cancel GPU Waitlist"
       },
       {
         "id": "colab.stopAll",
@@ -140,6 +144,33 @@
         "default": 0,
         "minimum": 0,
         "maximum": 28
+      },
+      {
+        "key": "idleAlertMinutes",
+        "title": "Idle burn alert",
+        "description": "Send a desktop notification when an active GPU/TPU runtime stays IDLE continuously for this long.",
+        "type": "integer",
+        "default": 15,
+        "enum": [0, 10, 15, 30, 60],
+        "enumLabels": ["Off", "10 min", "15 min", "30 min", "60 min"]
+      },
+      {
+        "key": "waitlistIntervalSec",
+        "title": "Polite waitlist interval",
+        "description": "Minimum wait between GPU waitlist allocation attempts (enforced >= 120s to respect Colab rate limits).",
+        "type": "integer",
+        "default": 180,
+        "enum": [120, 180, 300],
+        "enumLabels": ["2 min", "3 min", "5 min"]
+      },
+      {
+        "key": "waitlistAutoReleaseMin",
+        "title": "Auto-release unclaimed waitlist GPU",
+        "description": "Automatically stop a waitlist-acquired runtime if it remains unclaimed and IDLE past this duration.",
+        "type": "integer",
+        "default": 15,
+        "enum": [0, 10, 15, 30],
+        "enumLabels": ["Off", "10 min", "15 min", "30 min"]
       },
       {
         "key": "colabBinPath",

@@ -25,6 +25,34 @@ export interface ColabEligibility {
   eligibleTpus: string[]
 }
 
+export interface WaitlistState {
+  active: boolean
+  tiers: string[]
+  sessionName: string
+  attempt: number
+  maxAttempts: number
+  intervalSec: number
+  nextRetryAt: number | null
+  lastAttemptAt: number | null
+  lastMessage: string | null
+  tryingTier: string | null
+}
+
+export interface PendingClaim {
+  sessionName: string
+  endpoint: string
+  hardware: string
+  acquiredAt: number
+  autoReleaseAt: number
+}
+
+export interface AvailabilityRecord {
+  at: number
+  hour: number
+  tier: string
+  outcome: 'ok' | 'capacity' | 'entitlement' | 'error'
+}
+
 export interface ColabSettings {
   language: 'auto' | 'en' | 'zh-CN'
   autoRefresh: boolean
@@ -32,6 +60,9 @@ export interface ColabSettings {
   lowBalanceThreshold: number
   planMonthlyCu: number
   billingDay: number
+  idleAlertMinutes: number
+  waitlistIntervalSec: number
+  waitlistAutoReleaseMin: number
   colabBinPath: string
 }
 
@@ -49,6 +80,10 @@ export interface ColabSnapshot {
   errorKind: 'none' | 'missing_cli' | 'auth' | 'command'
   colabPath: string | null
   refreshing: boolean
+  waitlist: WaitlistState | null
+  pendingClaim: PendingClaim | null
+  availability: AvailabilityRecord[]
+  idleSinceByEndpoint: Record<string, number>
   settings: ColabSettings
 }
 
@@ -56,6 +91,19 @@ declare module 'orca' {
   interface PluginRequests {
     'colab.getState': { input?: { locale?: string }; output: ColabSnapshot }
     'colab.refresh': { input?: { silent?: boolean; locale?: string }; output: ColabSnapshot }
+    'colab.launch': {
+      input: {
+        tiers: string[]
+        sessionName?: string
+        mode: 'once' | 'waitlist'
+        intervalSec?: number
+        maxAttempts?: number
+      }
+      output: ColabSnapshot
+    }
+    'colab.cancelWaitlist': { output: ColabSnapshot }
+    'colab.claimSession': { input: { endpoint: string }; output: ColabSnapshot }
+    'colab.clearAvailability': { output: ColabSnapshot }
     'colab.stopSession': { input: { target: string }; output: ColabSnapshot }
     'colab.stopAll': { output: ColabSnapshot }
     'colab.clearHistory': { output: ColabSnapshot }

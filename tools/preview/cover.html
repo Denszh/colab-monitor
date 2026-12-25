@@ -27,60 +27,18 @@
         gap: 36px;
         padding: 0 56px 0 88px;
       }
-      .brand-icon {
-        display: block;
-        width: 120px;
-        height: 120px;
-        margin-bottom: 32px;
-      }
-      .brand-title {
-        margin: 0 0 16px;
-        font-size: 62px;
-        font-weight: 700;
-        letter-spacing: -0.025em;
-        line-height: 1.05;
-      }
-      .brand-sub {
-        margin: 0 0 32px;
-        font-size: 24px;
-        line-height: 1.4;
-        color: #c2c6d0;
-      }
-      .highlights {
-        display: grid;
-        gap: 16px;
-      }
-      .hl {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        font-size: 19px;
-        color: #a3a8b5;
-      }
-      .hl-pips {
-        display: inline-flex;
-        align-items: flex-end;
-        gap: 3px;
-        height: 18px;
-        flex: none;
-      }
-      .hl-pips span {
-        width: 5px;
-        border-radius: 1.5px;
-        background: currentColor;
-      }
+      .brand-icon { display: block; width: 120px; height: 120px; margin-bottom: 32px; }
+      .brand-title { margin: 0 0 16px; font-size: 62px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.05; }
+      .brand-sub { margin: 0 0 32px; font-size: 24px; line-height: 1.4; color: #c2c6d0; }
+      .highlights { display: grid; gap: 16px; }
+      .hl { display: flex; align-items: center; gap: 14px; font-size: 19px; color: #a3a8b5; }
+      .hl-pips { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; flex: none; }
+      .hl-pips span { width: 5px; border-radius: 1.5px; background: currentColor; }
       .hl-pips span:nth-child(1) { height: 7px; }
       .hl-pips span:nth-child(2) { height: 11px; }
       .hl-pips span:nth-child(3) { height: 15px; }
       .hl-pips span:nth-child(4) { height: 18px; }
-      .frames {
-        display: flex;
-        gap: 28px;
-        align-items: flex-start;
-        height: 1000px;
-        padding-top: 70px;
-        box-sizing: border-box;
-      }
+      .frames { display: flex; gap: 28px; align-items: flex-start; height: 1000px; padding-top: 70px; box-sizing: border-box; }
       .frame {
         width: 410px;
         height: 860px;
@@ -89,12 +47,7 @@
         background: #111216;
         box-shadow: 0 24px 64px rgb(0 0 0 / 0.65), 0 0 0 1px #2b2e38;
       }
-      .frame .cm {
-        padding: 14px 16px;
-        height: 860px;
-        overflow-y: auto;
-        scrollbar-width: none;
-      }
+      .frame .cm { padding: 14px 16px; height: 860px; overflow-y: auto; scrollbar-width: none; }
     </style>
   </head>
   <body>
@@ -102,11 +55,11 @@
       <div>
         <img class="brand-icon" src="/media/icon.png" alt="" />
         <h1 class="brand-title">Colab Monitor</h1>
-        <p class="brand-sub">Your Google Colab compute units, active GPUs, and 90-day expiration countdown, live in one sidebar panel.</p>
+        <p class="brand-sub">Smart GPU fallback launch, polite waitlist, and live CU expiration tracking in one Orca sidebar panel.</p>
         <div class="highlights">
-          <div class="hl"><span class="hl-pips" style="color:#4ade80"><span></span><span></span><span></span><span></span></span><span>Live CU balance, burn rate &amp; sparkline history</span></div>
-          <div class="hl"><span class="hl-pips" style="color:#facc15"><span></span><span></span><span></span><span></span></span><span>Unlocked G4 96GB, A100, L4, T4 &amp; TPU runway matrix</span></div>
-          <div class="hl"><span class="hl-pips" style="color:#fb923c"><span></span><span></span><span></span><span></span></span><span>90-day FIFO expiry alerts &amp; one-click session stop</span></div>
+          <div class="hl"><span class="hl-pips" style="color:#4ade80"><span></span><span></span><span></span><span></span></span><span>Smart G4 → A100 → L4 → T4 fallback &amp; polite waitlist</span></div>
+          <div class="hl"><span class="hl-pips" style="color:#facc15"><span></span><span></span><span></span><span></span></span><span>One-click Open Notebook, SSH &amp; Agent handoff</span></div>
+          <div class="hl"><span class="hl-pips" style="color:#fb923c"><span></span><span></span><span></span><span></span></span><span>24h GPU availability heatmap &amp; 90-day FIFO alerts</span></div>
         </div>
       </div>
       <div class="frames">
@@ -127,6 +80,20 @@
         { at: now - 2 * 3600e3, balance: 330.6, usageRate: 6.8, activeAssignments: 1 },
         { at: now - 1800e3, balance: 324.9, usageRate: 6.8, activeAssignments: 1 },
         { at: now - 25e3, balance: 320.5, usageRate: 6.8, activeAssignments: 1 }
+      ]
+
+      const availability = [
+        { at: now, hour: 1, tier: 'G4', outcome: 'ok' },
+        { at: now, hour: 2, tier: 'G4', outcome: 'ok' },
+        { at: now, hour: 4, tier: 'A100-80', outcome: 'ok' },
+        { at: now, hour: 6, tier: 'G4', outcome: 'ok' },
+        { at: now, hour: 9, tier: 'G4', outcome: 'capacity' },
+        { at: now, hour: 10, tier: 'G4', outcome: 'capacity' },
+        { at: now, hour: 14, tier: 'A100-80', outcome: 'capacity' },
+        { at: now, hour: 15, tier: 'L4', outcome: 'ok' },
+        { at: now, hour: 16, tier: 'L4', outcome: 'capacity' },
+        { at: now, hour: 21, tier: 'G4', outcome: 'ok' },
+        { at: now, hour: 23, tier: 'G4', outcome: 'ok' }
       ]
 
       const base = {
@@ -153,6 +120,10 @@
         earliestObservedAt: now - 28 * DAY,
         lastUpdated: now - 12e3,
         history,
+        availability,
+        waitlist: null,
+        pendingClaim: null,
+        idleSinceByEndpoint: {},
         error: null,
         errorKind: 'none',
         colabPath: '/usr/local/bin/colab',
@@ -164,6 +135,9 @@
           lowBalanceThreshold: 50,
           planMonthlyCu: 200,
           billingDay: 20,
+          idleAlertMinutes: 15,
+          waitlistIntervalSec: 180,
+          waitlistAutoReleaseMin: 15,
           colabBinPath: ''
         }
       }
@@ -177,10 +151,27 @@
 
       mountColabView(document.getElementById('panel-right'), {
         preview: true,
-        initialState: { ...base, usageRate: 0, activeAssignments: 0, sessions: [] },
+        initialState: {
+          ...base,
+          usageRate: 0,
+          activeAssignments: 0,
+          sessions: [],
+          waitlist: {
+            active: true,
+            tiers: ['G4', 'A100-80'],
+            sessionName: 'gpu-g4',
+            attempt: 2,
+            maxAttempts: 12,
+            intervalSec: 180,
+            nextRetryAt: now + 95_000,
+            lastAttemptAt: now - 85_000,
+            lastMessage: 'G4 (96GB) at capacity',
+            tryingTier: null
+          }
+        },
         initialTab: 'overview',
         initialExpandedGpu: 'G4',
-        initialScroll: 480,
+        initialScroll: 460,
         initialLocale: 'en'
       })
     </script>

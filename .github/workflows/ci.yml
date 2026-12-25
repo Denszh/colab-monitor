@@ -51,6 +51,13 @@ jobs:
             shouldRecordSample
           } from './src/parser.ts'
           import { chooseOwnKey, pluginKeyFromPath } from './src/open-panel.ts'
+          import {
+            buildColabNotebookUrl,
+            clampWaitlistPolicy,
+            classifyAllocError,
+            filterEligibleTiers,
+            summarizeAvailabilityByHour
+          } from './src/allocator.ts'
           import { buildExpiryRatio, buildSparklineSvg, buildTrendChartSvg } from './panel/charts.mjs'
           import { formatRelativeTime, resolveLang, t } from './panel/i18n.mjs'
 
@@ -131,5 +138,10 @@ jobs:
           assert.equal(resolveLang('auto', 'zh-CN'), 'zh-CN')
           assert.equal(t('en', 'status.busy'), 'Active')
           assert.equal(formatRelativeTime('en', 1000, 5000), 'just now')
+          assert.deepEqual(clampWaitlistPolicy(10, 99), { intervalSec: 120, maxAttempts: 20 })
+          assert.equal(filterEligibleTiers(['H100', 'G4'], ['H100']).length, 1)
+          assert.equal(classifyAllocError('HTTP 503 capacity'), 'capacity')
+          assert.ok(buildColabNotebookUrl('ep-1').includes('/tun/m/ep-1'))
+          assert.equal(summarizeAvailabilityByHour([{ at: 1, hour: 3, tier: 'G4', outcome: 'ok' }])[3].rate, 1)
           console.log('✓ All CI assertions passed')
           JS

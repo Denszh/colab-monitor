@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://orca.dev/plugins/denszh/colab-monitor"><img src="https://img.shields.io/badge/Orca-Plugin%20Directory-0D9488?style=for-the-badge&logo=github&logoColor=white" alt="Orca Plugin Directory" /></a>
-  <a href="https://github.com/Denszh/colab-monitor/releases/latest"><img src="https://img.shields.io/badge/Version-v2.0.0-0F3A8A?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.0.0" /></a>
+  <a href="https://github.com/Denszh/colab-monitor/releases/latest"><img src="https://img.shields.io/badge/Version-v2.1.0-0F3A8A?style=for-the-badge&logo=github&logoColor=white" alt="Version v2.1.0" /></a>
   <a href="https://github.com/Denszh/colab-monitor/actions/workflows/ci.yml"><img src="https://github.com/Denszh/colab-monitor/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3DA639?style=for-the-badge" alt="License MIT" /></a>
 </p>
@@ -32,15 +32,13 @@
   <img src="media/screenshot-trends.png" alt="Colab Monitor trends chart, sample ledger, and live preferences" width="100%" />
 </p>
 
-## Highlights (`v2.0.0`)
+## Highlights (`v2.1.0`)
 
-- **Native HTML Panel with Live Motion & Color** — Built with Orca's `--orca-*` theme variables (`light` & `dark` adaptive), 4-tier semantic health colors (`Idle`, `Active`, `High Burn`, `Alert`), rising 4-bar signal pips, breathing burn indicators, and `requestAnimationFrame` count-up metrics.
-- **Interactive Multi-Stop Gradient Charts** — Live CU balance sparkline and full Trends curve with hover crosshair tooltips, Y-axis ticks, and peak markers.
-- **Always-Visible Status Bar** — Shows remaining CU (`Colab 320 CU`) and turns amber with live burn rate (`· 6.8/h`) whenever any GPU/TPU runtime is active. Click it anytime to open the panel and refresh.
-- **Interactive GPU & TPU Runway Matrix** — Compare hourly cost and estimated runway across `H100`, `G4` (96GB Blackwell), `A100` (80GB/40GB), `L4`, `T4`, and `TPU v6e-1`. Click any row to expand full hardware specs and copy `colab new ...` in one click.
-- **90-Day FIFO Expiration Countdown** — Estimates FIFO expiration batches from your monthly plan allotment (`100` / `200` / `500` / `1000 CU`) and billing day (or auto-estimates from your earliest local `colab.log` entry).
-- **Real Account Accelerator Eligibility** — Reads `eligibleGpus`, `ineligibleGpus`, and `eligibleTpus` directly from `google-colab-cli`'s `/tun/m/ccu-info` log so you see at a glance which accelerators your account has unlocked.
-- **Bilingual UI** — Follows Orca's locale automatically (`English` / `简体中文`) or switches cleanly in Settings.
+- **Smart GPU Fallback Launch** — Pick a priority ladder (e.g. `G4 96GB → A100 80GB → A100 40GB → L4 → T4`) and launch in one click; capacity (`502/503/504`) and entitlement (`400`) failures automatically cascade to the next tier.
+- **Polite GPU Waitlist + Auto-Release** — Want `G4` or `A100` without downgrading? Queue politely every 2–5 minutes (`>=120s` interval, bounded attempts, never rate-limit-spamming), get a desktop alert on allocation, and auto-stop unclaimed `IDLE` runtimes so you never burn CU overnight.
+- **One-Click Handoff** — Attach any running runtime directly to Colab in your browser (**Open Notebook** via `colab url` format), copy `colab ssh -s <name>`, or copy an Agent prompt for Codex/Claude/Antigravity.
+- **24h GPU Availability Heatmap & Idle-Burn Alerts** — Track local allocation success rates by hour of day, and get notified if an `IDLE` GPU sits unused too long.
+- **Native HTML Panel, Live Charts & 90-Day FIFO Countdown** — Multi-stop gradient SVG sparklines, bilingual UI (`English` / `简体中文`), unlocked accelerator badges, and 90-day FIFO expiration batches.
 
 ## Prerequisites
 
@@ -54,7 +52,7 @@
 1. Open [Colab Monitor on Orca Plugins](https://orca.dev/plugins/denszh/colab-monitor) and click **Open in Orca**, or run:
 
 ```bash
-orca plugin install https://github.com/Denszh/colab-monitor#v2.0.0 --json
+orca plugin install https://github.com/Denszh/colab-monitor#v2.1.0 --json
 ```
 
 2. Review the requested permissions (`storage:own`, `settings:own`, `notifications:show`) and confirm with the printed `--approve <fingerprint>` flag.
